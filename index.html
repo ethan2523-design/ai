@@ -1,0 +1,1288 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <title>🌾 แดชบอร์ดเปรียบเทียบข้อมูลการซื้อข้าว</title>
+    <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+    <style>
+        :root { --primary: #1B5E20; --primary-light: #2E7D32; --primary-dark: #0D3B0F; --accent: #F9A825; --bg: #F4F6F3; --surface: #FFFFFF; --text: #1B1B1B; --text-secondary: #5F6B5F; --border: #DDE4DB; --radius: 12px; }
+        * { margin:0; padding:0; box-sizing:border-box; }
+        html { -webkit-text-size-adjust:100%; text-size-adjust:100%; }
+        body { font-family: 'Sarabun', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: var(--bg); color: var(--text); padding-bottom: env(safe-area-inset-bottom); overflow-x:hidden; }
+        button, select, input { font-size:16px; }
+        button, .upload-section { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+        .header { background: linear-gradient(135deg, #0D3B0F, #1B5E20, #2E7D32); color: white; padding: calc(16px + env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) 16px max(16px, env(safe-area-inset-left)); display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 100; }
+        .logo { font-size: 1.4rem; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+        .badge { background: rgba(255,255,255,0.2); padding: 6px 14px; border-radius: 20px; font-size: 0.85rem; }
+        .main-container { max-width: 1440px; margin: 0 auto; padding: 20px 24px; }
+        .upload-section { position:relative; overflow:hidden; background: #fff; border-radius: var(--radius); padding: 28px; margin-bottom: 20px; border: 2px dashed var(--border); text-align: center; cursor: pointer; }
+        .upload-section:hover { border-color: var(--primary-light); background: #F1F8E9; }
+        .file-input-overlay { position:absolute; width:1px; height:1px; opacity:0; overflow:hidden; clip:rect(0,0,0,0); }
+        .upload-content { position:relative; z-index:1; }
+        .file-picker-label { display:inline-flex; align-items:center; justify-content:center; min-height:48px; margin-top:12px; padding:12px 20px; border-radius:10px; background:var(--primary); color:#fff; font-weight:700; cursor:pointer; -webkit-user-select:none; user-select:none; touch-action:manipulation; }
+        .file-picker-label:active { transform:scale(.98); }
+        .upload-error { display:none; margin-top:10px; padding:10px; border-radius:8px; background:#FFEBEE; color:#B71C1C; font-size:.82rem; text-align:left; white-space:pre-wrap; }
+        .upload-working { display:none; margin-top:10px; font-weight:600; color:var(--primary-dark); }
+        .library-status { margin-top:8px; font-size:0.78rem; color:var(--text-secondary); }
+        .library-status.ready { color:#2E7D32; }
+        .library-status.error { color:#C62828; }
+        .upload-icon { font-size: 3rem; }
+        .stats-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px,1fr)); gap: 14px; margin-bottom: 20px; }
+        .stat-card { background: #fff; padding: 18px; border-radius: var(--radius); border-left: 4px solid var(--primary); box-shadow: 0 1px 3px rgba(0,0,0,0.06); }
+        .stat-card .label { font-size: 0.8rem; color: var(--text-secondary); text-transform: uppercase; }
+        .stat-card .value { font-size: 1.5rem; font-weight: 700; color: var(--primary-dark); }
+        .stat-card .trend { margin-top: 4px; font-size: 0.78rem; font-weight: 600; }
+        .compare-controls { display:grid; grid-template-columns:1fr auto 1fr; gap:6px; align-items:end; margin-top:10px; }
+        .compare-controls label { display:block; font-size:0.68rem; color:var(--text-secondary); margin-bottom:3px; }
+        .compare-controls select { width:100%; padding:6px 7px; border:1px solid var(--border); border-radius:7px; font-family:inherit; background:#FAFBFA; color:var(--text); }
+        .compare-swap { width:32px; height:32px; padding:0; border-radius:50%; font-size:1rem; }
+        .compare-years-label { margin-top:5px; font-size:0.72rem; color:var(--text-secondary); font-weight:600; }
+        .trend-up { color: #2E7D32; }
+        .trend-down { color: #C62828; }
+        .trend-flat { color: #607D8B; }
+        .filters-card { background: #fff; border-radius: var(--radius); padding: 20px; margin-bottom: 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.06); }
+        .filters-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px,1fr)); gap: 12px; }
+        .filter-group label { display: block; font-size: 0.75rem; font-weight: 600; color: var(--text-secondary); margin-bottom: 4px; }
+        .filter-group select, .filter-group input[type="date"] { width: 100%; padding: 9px; border: 1.5px solid var(--border); border-radius: 8px; font-family: inherit; background: #FAFBFA; appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24'%3E%3Cpath d='M6 9l6 6 6-6' fill='none' stroke='%235F6B5F' stroke-width='2'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 12px center; padding-right: 32px; }
+        .filter-group input[type="date"] { appearance:auto; background-image:none; padding-right:9px; color:var(--text-primary); }
+        .multi-year { min-height: 110px; }
+        .btn { padding: 9px 16px; border: none; border-radius: 8px; font-weight: 600; cursor: pointer; background: #E8F5E9; color: #1B5E20; }
+        .btn-clear { background: #FFF3E0; color: #E65100; }
+        .charts-grid { display: grid; grid-template-columns: repeat(2,1fr); gap: 16px; margin-bottom: 20px; }
+        .chart-card { background: #fff; padding: 16px; border-radius: var(--radius); box-shadow: 0 1px 3px rgba(0,0,0,0.06); }
+        .chart-card h3 { font-size: 0.9rem; color: var(--text-secondary); margin-bottom: 8px; }
+        .chart-header { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:8px; }
+        .chart-header h3 { margin-bottom:0; }
+        .chart-select { min-width:190px; padding:7px 30px 7px 10px; border:1.5px solid var(--border); border-radius:8px; font-family:inherit; background:#FAFBFA; color:var(--text); }
+        .chart-toggle { display:flex; gap:6px; flex-wrap:wrap; }
+        .chart-toggle .btn { padding:7px 12px; background:#F1F5F1; color:var(--text-secondary); border:1px solid var(--border); }
+        .chart-toggle .btn.active { background:var(--primary); color:#fff; border-color:var(--primary); }
+        .chart-note { font-size:0.75rem; color:var(--text-secondary); margin-top:-2px; margin-bottom:6px; }
+        .chart-container { height: 280px; position: relative; min-width:0; }
+        canvas { max-width:100% !important; }
+        .mobile-help { display:none; font-size:.76rem; color:var(--text-secondary); margin-top:8px; line-height:1.45; }
+        .validation-panel { background:#fff; border-radius:var(--radius); padding:18px; margin-bottom:20px; box-shadow:0 1px 3px rgba(0,0,0,0.06); border-left:5px solid #607D8B; }
+        .validation-panel.pass { border-left-color:#2E7D32; }
+        .validation-panel.warn { border-left-color:#F9A825; }
+        .validation-panel.fail { border-left-color:#C62828; }
+        .validation-header { display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:12px; }
+        .validation-summary { font-weight:700; }
+        .audit-score { display:inline-flex; align-items:center; gap:6px; padding:7px 12px; border-radius:18px; font-weight:700; font-size:0.86rem; background:#ECEFF1; color:#455A64; }
+        .audit-score.pass { background:#E8F5E9; color:#1B5E20; }
+        .audit-score.warn { background:#FFF8E1; color:#8D6E00; }
+        .audit-score.fail { background:#FFEBEE; color:#B71C1C; }
+        .validation-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px 16px; }
+        .validation-item { display:flex; align-items:flex-start; gap:8px; padding:8px 10px; border-radius:8px; background:#FAFBFA; font-size:0.82rem; }
+        .validation-item.pass { color:#1B5E20; } .validation-item.warn { color:#8D6E00; } .validation-item.fail { color:#B71C1C; }
+        .validation-details { margin-top:10px; font-size:0.76rem; color:var(--text-secondary); line-height:1.55; }
+        .toast { position: fixed; bottom: 20px; right: 20px; background: #1B1B1B; color: white; padding: 12px 20px; border-radius: 8px; z-index: 999; animation: fadeInOut 2.5s ease; }
+        @keyframes fadeInOut { 0%{opacity:0; transform:translateY(20px);} 10%{opacity:1; transform:translateY(0);} 90%{opacity:1;} 100%{opacity:0;} }
+        @media (max-width: 768px) {
+            .header { position:relative; gap:8px; flex-wrap:wrap; }
+            .logo { font-size:1.05rem; }
+            .badge { font-size:.72rem; padding:5px 9px; }
+            .main-container { padding:12px max(10px, env(safe-area-inset-right)) 20px max(10px, env(safe-area-inset-left)); }
+            .upload-section { padding:20px 12px; }
+            .upload-icon { font-size:2.35rem; }
+            .stats-row { grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; }
+            .stat-card { padding:13px 11px; }
+            .stat-card .value { font-size:1.15rem; overflow-wrap:anywhere; }
+            .filters-card { padding:14px; }
+            .filters-card > div:first-child { flex-direction:column; gap:10px; }
+            .filters-card > div:first-child > div { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; }
+            .btn { min-height:44px; padding:9px 8px; }
+            .filters-grid, .validation-grid, .charts-grid { grid-template-columns:1fr; }
+            .filter-group select { min-height:44px; }
+            .multi-year { min-height:150px; background-image:none !important; padding-right:9px !important; }
+            .chart-card[style*="span 2"] { grid-column:span 1 !important; }
+            .chart-card { padding:12px 10px; overflow:hidden; }
+            .chart-header { align-items:flex-start; flex-direction:column; }
+            .chart-select { width:100%; min-height:44px; }
+            .chart-toggle { width:100%; display:grid; grid-template-columns:1fr 1fr; }
+            .chart-toggle .btn { width:100%; }
+            .chart-container { height:330px; }
+            #purchaseTimelineChartCard .chart-container, #trendChartCard .chart-container { height:360px; }
+            .compare-controls { grid-template-columns:1fr auto 1fr; }
+            .compare-controls select { min-height:40px; }
+            .mobile-help { display:block; }
+            .toast { left:12px; right:12px; bottom:calc(12px + env(safe-area-inset-bottom)); text-align:center; }
+        }
+        @media (max-width: 390px) {
+            .stats-row { grid-template-columns:1fr; }
+            .filters-card > div:first-child > div { grid-template-columns:1fr; }
+            .chart-toggle { grid-template-columns:1fr; }
+            .compare-controls { grid-template-columns:1fr; }
+            .compare-swap { width:100%; border-radius:8px; }
+        }
+    
+        /* Android phone & tablet compatibility */
+        html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+        body { overscroll-behavior-y: contain; }
+        button, select, input { touch-action: manipulation; }
+        canvas { max-width:100% !important; }
+        @media (hover:none) and (pointer:coarse) {
+            .btn, .chart-toggle .btn, .chart-select, .filter-group select, .filter-group input { min-height:44px; font-size:16px; }
+            .upload-section { padding:22px 14px; }
+            .chart-container { height:320px; }
+        }
+        @media (max-width: 600px) {
+            .header { padding:12px 14px; align-items:flex-start; gap:8px; flex-direction:column; }
+            .main-container { padding:12px; }
+            .stats-row { grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+            .stat-card { padding:14px; }
+            .stat-card .value { font-size:1.15rem; overflow-wrap:anywhere; }
+            .filters-grid { grid-template-columns:1fr; }
+            .filters-card > div:first-child { gap:10px; flex-direction:column; align-items:stretch; }
+            .filters-card > div:first-child > div { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+            .charts-grid { grid-template-columns:1fr; }
+            .chart-card { padding:12px; overflow:hidden; }
+            .chart-container { height:300px; }
+            #purchaseTimelineChartCard, #trendChartCard, #buyerNameChartCard { grid-column:span 1 !important; }
+            .chart-toggle { width:100%; }
+            .chart-toggle .btn { flex:1; }
+        }
+        @media (min-width: 601px) and (max-width: 1024px) {
+            .main-container { padding:16px; }
+            .charts-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+            .chart-container { height:320px; }
+        }
+
+    </style>
+</head>
+<body>
+    <header class="header">
+        <div class="logo"><span>🌾</span> แดชบอร์ดเปรียบเทียบข้อมูลข้าว</div>
+        <span class="badge" id="headerBadge">รออัปโหลดไฟล์</span>
+    </header>
+    <div class="main-container">
+        <div class="upload-section" id="uploadSection">
+            <input type="file" id="fileInput" class="file-input-overlay" accept=".csv,.tsv,.txt,.xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv,text/plain"><label for="fileInput" class="file-picker-label">เลือกไฟล์จาก Files</label>
+            <div class="upload-content">
+            <div class="upload-icon">📂</div>
+            <div class="upload-title">อัปโหลด CSV หรือ Excel</div>
+            <div class="upload-subtitle">รองรับสูงสุด 100MB • .csv .xlsx .xls</div>
+            <div style="font-size:0.78rem;color:var(--text-secondary);margin-top:6px;">Android: เลือกไฟล์จาก Files, Google Drive หรือ Downloads ได้</div>
+            <div id="uploadProgress" style="display:none; margin-top:12px;"><div style="height:6px; background:#eee;"><div id="progressBar" style="height:100%; width:0%; background:var(--primary);"></div></div><div id="progressText" style="font-size:0.8rem;"></div></div>
+            <div id="fileInfo" style="display:none; margin-top:10px; color:var(--primary-dark);">✅ <span id="fileNameDisplay"></span> — <span id="fileRowCount"></span></div>
+            <div class="mobile-help">บน iPhone/iPad แตะพื้นที่นี้แล้วเลือกไฟล์จากแอป Files หรือ iCloud Drive • แนะนำให้เปิดด้วย Safari และเชื่อมต่ออินเทอร์เน็ตครั้งแรก</div><div id="libraryStatus" class="library-status">กำลังตรวจตัวอ่านไฟล์…</div><div id="uploadWorking" class="upload-working">กำลังเตรียมอ่านไฟล์ กรุณาอย่าปิดหน้านี้…</div><div id="uploadError" class="upload-error"></div>
+        </div>
+
+        <div class="stats-row" id="statsRow" style="display:none;">
+            <div class="stat-card"><div class="label">📋 รายการ</div><div class="value" id="statTotalRows">0</div></div>
+            <div class="stat-card"><div class="label">📦 รวม (กก.)</div><div class="value" id="statTotalQty">0</div></div>
+            <div class="stat-card" style="border-left-color: var(--accent);"><div class="label">📊 ค่าเฉลี่ย 5 ปี (กก./ปี)</div><div class="value" id="statAvg5Years">0</div></div>
+            <div class="stat-card"><div class="label">💰 มูลค่า</div><div class="value" id="statTotalAmount">0</div></div>
+            <div class="stat-card"><div class="label">🏷️ พันธุ์</div><div class="value" id="statVarieties">0</div></div>
+            <div class="stat-card" id="yoyCard" style="border-left-color:#607D8B;">
+                <div class="label">📈 เปอร์เซ็นต์เปรียบเทียบปี</div>
+                <div class="value" id="statYoY">—</div>
+                <div class="compare-years-label" id="compareYearsLabel">เลือกปีที่ต้องการเปรียบเทียบ</div>
+                <div class="trend trend-flat" id="statYoYDetail">ต้องมีข้อมูลอย่างน้อย 2 ปี</div>
+                <div class="compare-controls">
+                    <div><label for="comparePrimaryYear">ปีหลัก</label><select id="comparePrimaryYear" onchange="onComparisonYearChange('primary', this.value)"></select></div>
+                    <button type="button" class="btn compare-swap" title="สลับปี" onclick="swapComparisonYears()">⇄</button>
+                    <div><label for="compareBaseYear">ปีเปรียบเทียบ</label><select id="compareBaseYear" onchange="onComparisonYearChange('base', this.value)"></select></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="filters-card" id="filtersCard" style="display:none;">
+            <div style="display:flex; justify-content:space-between; margin-bottom:12px;">
+                <strong>🔍 ตัวกรอง (เลือกหลายปีได้)</strong>
+                <div>
+                    <button class="btn btn-clear" onclick="clearAllFilters()">🗑️ ล้างทั้งหมด</button>
+                    <button class="btn" onclick="exportCSV()">📥 CSV</button>
+                    <button class="btn" onclick="exportExcel()">📊 Excel</button>
+                </div>
+            </div>
+            <div class="filters-grid">
+                <div class="filter-group"><label>📅 ปีงบประมาณ</label><select id="filterYear" multiple class="multi-year" onchange="onYearFilterChange()"></select></div>
+                <div class="filter-group"><label>ประเภทผู้ซื้อ</label><select id="filterBuyerType" onchange="onFilterChange('buyerType', this.value)"><option value="">ทั้งหมด</option></select></div>
+                <div class="filter-group"><label>👤 ชื่อผู้ซื้อ</label><select id="filterBuyerName" onchange="onFilterChange('buyerName', this.value)"><option value="">ทั้งหมด</option></select></div>
+                <div class="filter-group"><label>จังหวัด</label><select id="filterProvince" onchange="onFilterChange('province', this.value)"><option value="">ทั้งหมด</option></select></div>
+                <div class="filter-group"><label>กลุ่มข้าว</label><select id="filterRiceGroup" onchange="onFilterChange('riceGroup', this.value)"><option value="">ทั้งหมด</option></select></div>
+                <div class="filter-group"><label>พันธุ์ข้าว</label><select id="filterVariety" onchange="onFilterChange('variety', this.value)"><option value="">ทั้งหมด</option></select></div>
+                <div class="filter-group"><label>ศูนย์เมล็ดพันธุ์</label><select id="filterSeedCenter" onchange="onFilterChange('seedCenter', this.value)"><option value="">ทั้งหมด</option></select></div>
+            </div>
+            <div id="activeFilters" style="margin-top:10px; display:flex; flex-wrap:wrap; gap:6px;"></div>
+        </div>
+
+        <div class="charts-grid" id="chartsGrid" style="display:none;">
+            <div class="chart-card"><h3>📊 จังหวัด (Top 10)</h3><div class="chart-container"><canvas id="chartProvince"></canvas></div></div>
+            <div class="chart-card"><h3>🍩 ประเภทผู้ซื้อ</h3><div class="chart-container"><canvas id="chartBuyerType"></canvas></div></div>
+            <div class="chart-card"><h3>🏆 พันธุ์ข้าว (Top 10)</h3><div class="chart-container"><canvas id="chartVariety"></canvas></div></div>
+            <div class="chart-card"><h3>🏢 ศูนย์เมล็ดพันธุ์ (Top 10)</h3><div class="chart-container"><canvas id="chartCenter"></canvas></div></div>
+            <div class="chart-card" id="purchaseTimelineChartCard" style="grid-column: span 2;">
+                <div class="chart-header">
+                    <h3 id="purchaseTimelineTitle">🗓️ ช่วงเวลาซื้อเมล็ดพันธุ์ แยกตามสายพันธุ์</h3>
+                    <div class="chart-toggle" aria-label="รูปแบบการแยกกราฟ">
+                        <button type="button" class="btn active" id="timelineByVarietyBtn" onclick="setTimelineGroupMode('variety')">ตามสายพันธุ์</button>
+                        <button type="button" class="btn" id="timelineByCenterBtn" onclick="setTimelineGroupMode('seedCenter')">ตามศูนย์เมล็ดพันธุ์</button>
+                    </div>
+                </div>
+                <div class="chart-note" id="purchaseTimelineNote">แสดงปริมาณซื้อรายเดือนจากวันที่ซื้อจริง และปรับตามตัวกรองปัจจุบัน</div>
+                <div class="chart-container"><canvas id="chartPurchaseTimeline"></canvas></div>
+            </div>
+            <div class="chart-card" id="trendChartCard" style="grid-column: span 2;">
+                <div class="chart-header"><h3>📈 แนวโน้มปริมาณซื้อ 5 ปีล่าสุด</h3></div>
+                <div class="chart-note" id="trendChartNote">คำนวณจากข้อมูลจริงในไฟล์ และปรับตามตัวกรองปัจจุบัน</div>
+                <div class="chart-container"><canvas id="chartFiveYearTrend"></canvas></div>
+            </div>
+            <div class="chart-card" id="buyerNameChartCard" style="grid-column: span 2;">
+                <div class="chart-header">
+                    <h3 id="buyerNameChartTitle">👤 รายชื่อผู้ซื้อ (Top 5)</h3>
+                    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                        <select id="topBuyerTypeSelect" class="chart-select" onchange="onTopBuyerTypeChange(this.value)"><option value="">ทุกประเภทผู้ซื้อ</option></select>
+                        <select id="topBuyerLimitSelect" class="chart-select" style="min-width:120px;" onchange="onTopBuyerLimitChange(this.value)">
+                            <option value="5">Top 5</option>
+                            <option value="10">Top 10</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="chart-note" id="buyerNameChartNote">คลิกส่วนใดของกราฟประเภทผู้ซื้อ หรือเลือกจากเมนู เพื่อดูรายชื่อผู้ซื้ออันดับสูงสุด</div>
+                <div class="chart-container"><canvas id="chartBuyerName"></canvas></div>
+            </div>
+        </div>
+
+        <div class="validation-panel" id="validationPanel" style="display:none;">
+            <div class="validation-header">
+                <div><strong>🛡️ ตรวจสอบความถูกต้องของข้อมูลและกราฟ</strong><div class="chart-note" style="margin:4px 0 0;">ตรวจใหม่อัตโนมัติทุกครั้งที่เปลี่ยนตัวกรอง</div></div>
+                <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; justify-content:flex-end;"><span class="audit-score" id="auditScore">Audit —</span><div class="validation-summary" id="validationSummary">กำลังตรวจสอบ…</div></div>
+            </div>
+            <div class="validation-grid" id="validationGrid"></div>
+            <div class="validation-details" id="validationDetails"></div>
+        </div>
+
+    </div>
+    <div id="toastContainer"></div>
+
+    <script>
+        (function() {
+            let allData = [];
+            let columnMap = {};
+            let headers = [];
+            let filters = { year: [], buyerType: '', buyerName: '', province: '', riceGroup: '', variety: '', seedCenter: '' };
+            let timelineGroupMode = 'variety';
+            let topBuyerType = '';
+            let topBuyerLimit = 5;
+            let comparisonPrimaryYear = '';
+            let comparisonBaseYear = '';
+            let rawRowCount = 0;
+            let sourceFileName = '';
+            const charts = {};
+
+            function sanitize(v) { return v ? String(v).trim() : ''; }
+            function parseNumber(v) { let n = parseFloat(String(v).replace(/,/g, '').replace(/[^\d.\-]/g, '')); return isNaN(n) ? 0 : n; }
+            function formatNumber(n) { return new Intl.NumberFormat('th-TH').format(Math.round(n)); }
+            function formatMoney(n) { return new Intl.NumberFormat('th-TH', { minimumFractionDigits: 2 }).format(n); }
+            function normalizeKey(val) { return sanitize(val).toLowerCase().replace(/\s+/g, ''); }
+
+            function normalizeYear(y) {
+                let str = sanitize(y).replace(/พ\.ศ\.|ปี/gi, '').replace(/[^\d]/g, '');
+                if (!str) return '';
+                let num = parseInt(str, 10);
+                if (isNaN(num)) return '';
+                return num < 100 ? String(2500 + num) : String(num);
+            }
+
+            function parsePurchaseDate(value) {
+                if (value === null || value === undefined || value === '') return { iso:'', timestamp:null };
+                // Excel serial date (Windows 1900 date system)
+                const raw = sanitize(value);
+                if (/^\d+(?:\.\d+)?$/.test(raw)) {
+                    const serial = Number(raw);
+                    if (serial > 20000 && serial < 100000) {
+                        const utc = Math.round((serial - 25569) * 86400 * 1000);
+                        const d = new Date(utc);
+                        if (!isNaN(d)) return { iso:d.toISOString().slice(0,10), timestamp:Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate()) };
+                    }
+                }
+                let day, month, year;
+                let m = raw.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})/);
+                if (m) { day=+m[1]; month=+m[2]; year=+m[3]; }
+                else {
+                    m = raw.match(/^(\d{4})[\/\-.](\d{1,2})[\/\-.](\d{1,2})/);
+                    if (m) { year=+m[1]; month=+m[2]; day=+m[3]; }
+                }
+                if (year !== undefined) {
+                    if (year < 100) year += year >= 50 ? 2500 : 2000;
+                    if (year > 2400) year -= 543;
+                    const ts = Date.UTC(year, month-1, day);
+                    const d = new Date(ts);
+                    if (d.getUTCFullYear()===year && d.getUTCMonth()===month-1 && d.getUTCDate()===day) {
+                        return { iso:`${year}-${String(month).padStart(2,'0')}-${String(day).padStart(2,'0')}`, timestamp:ts };
+                    }
+                }
+                const d = new Date(raw);
+                if (!isNaN(d)) {
+                    const ts = Date.UTC(d.getFullYear(),d.getMonth(),d.getDate());
+                    return { iso:new Date(ts).toISOString().slice(0,10), timestamp:ts };
+                }
+                return { iso:'', timestamp:null };
+            }
+
+            function attachParsedDate(obj) {
+                const parsed = parsePurchaseDate(obj.date);
+                obj.dateISO = parsed.iso;
+                obj.dateTimestamp = parsed.timestamp;
+                return obj;
+            }
+
+            function toast(msg) {
+                let t = document.createElement('div'); t.className='toast'; t.textContent=msg;
+                document.getElementById('toastContainer').appendChild(t);
+                setTimeout(() => t.remove(), 2500);
+            }
+
+            function detectColumns(headerArr) {
+                const m = {};
+                const lower = headerArr.map(h => sanitize(h).toLowerCase());
+                // เลือกชื่อคอลัมน์แบบตรงตัวก่อน เพื่อป้องกันคอลัมน์ชื่อคล้ายกัน เช่น
+                // “ศูนย์ที่ขาย” (รหัส) กับ “ศูนย์เมล็ดพันธุ์ข้าว” (ชื่อศูนย์จริง)
+                const exact = {
+                    year:['ปีงบ','ปีงบประมาณ'], buyerType:['ประเภทผู้ซื้อ'], buyerName:['ชื่อผู้ซื้อ'],
+                    province:['จังหวัด'], riceGroup:['กลุ่มข้าว'], variety:['พันธุ์'],
+                    seedCenter:['ศูนย์เมล็ดพันธุ์ข้าว','ศูนย์เมล็ดพันธุ์'],
+                    quantity:['จำนวน ที่ซื้อ (กก.)','จำนวนที่ซื้อ (กก.)'], amount:['เป็นเงิน'],
+                    date:['วดป ที่ซื้อ','วันที่']
+                };
+                Object.entries(exact).forEach(([field,names]) => {
+                    const i = lower.findIndex(h => names.includes(h));
+                    if(i !== -1) m[field] = i;
+                });
+                const pat = [
+                    {f:'year', kw:['ปีงบ','year','budget']},
+                    {f:'buyerType', kw:['ประเภทผู้ซื้อ','ประเภทลูกค้า','buyertype']},
+                    {f:'buyerName', kw:['ชื่อผู้ซื้อ','ชื่อลูกค้า','buyer name']},
+                    {f:'province', kw:['จังหวัด','province']},
+                    {f:'riceGroup', kw:['กลุ่มข้าว','rice group']},
+                    {f:'variety', kw:['พันธุ์','variety']},
+                    {f:'seedCenter', kw:['ศูนย์เมล็ดพันธุ์ข้าว','seed center']},
+                    {f:'quantity', kw:['จำนวน ที่ซื้อ','จำนวนที่ซื้อ','quantity','น้ำหนัก']},
+                    {f:'amount', kw:['เป็นเงิน','มูลค่า','amount']},
+                    {f:'date', kw:['วดป ที่ซื้อ','วันที่','date']}
+                ];
+                pat.forEach(p => {
+                    if(m[p.f] !== undefined) return;
+                    for(const k of p.kw) {
+                        const i = lower.findIndex(h => h.includes(k));
+                        if(i !== -1) { m[p.f] = i; break; }
+                    }
+                });
+                return m;
+            }
+
+            function showUploadError(message, err) {
+                const box = document.getElementById('uploadError');
+                const working = document.getElementById('uploadWorking');
+                if (working) working.style.display = 'none';
+                if (box) {
+                    box.style.display = 'block';
+                    box.textContent = message + (err && err.message ? '\nรายละเอียด: ' + err.message : '');
+                }
+                toast(message);
+            }
+
+            async function handleFileSelect(e) {
+                const input = e && e.target ? e.target : document.getElementById('fileInput');
+                const f = input && input.files && input.files[0];
+                if (!f) return;
+                const box = document.getElementById('uploadError');
+                const working = document.getElementById('uploadWorking');
+                if (box) { box.style.display='none'; box.textContent=''; }
+                if (working) working.style.display='block';
+                document.getElementById('headerBadge').textContent='กำลังอ่านไฟล์…';
+                await new Promise(resolve => setTimeout(resolve, 80));
+                const lower = f.name.toLowerCase();
+                const needsXLSX = lower.endsWith('.xlsx') || lower.endsWith('.xls');
+                const needsPapa = lower.endsWith('.csv') || lower.endsWith('.tsv') || lower.endsWith('.txt');
+                if (!window.Chart || (needsXLSX && !window.XLSX) || (needsPapa && !window.Papa)) {
+                    showUploadError('ตัวอ่านไฟล์ออนไลน์โหลดไม่สำเร็จ กรุณาตรวจอินเทอร์เน็ต ปิด Content Blocker แล้วเปิดไฟล์ใหม่ใน Safari');
+                    input.value='';
+                    return;
+                }
+                try {
+                    await processFile(f);
+                } catch (err) {
+                    console.error(err);
+                    showUploadError('ไม่สามารถอ่านไฟล์นี้บน iPad ได้', err);
+                } finally {
+                    input.value='';
+                }
+            }
+            async function processFile(file) {
+                let name = file.name.toLowerCase();
+                if(!name.endsWith('.csv') && !name.endsWith('.tsv') && !name.endsWith('.txt') && !name.endsWith('.xlsx') && !name.endsWith('.xls')) { showUploadError('รองรับเฉพาะ CSV หรือ Excel'); return; }
+                if (file.size > 80 * 1024 * 1024) { showUploadError('ไฟล์มีขนาดใหญ่เกิน 80 MB สำหรับ Safari บน iPad'); return; }
+                allData=[]; columnMap={}; headers=[]; filters = { year:[], buyerType:'', buyerName:'', province:'', riceGroup:'', variety:'', seedCenter:'' }; rawRowCount=0; sourceFileName=file.name;
+                document.getElementById('uploadProgress').style.display='block';
+                document.getElementById('progressBar').style.width='8%';
+                document.getElementById('progressText').textContent='กำลังอ่าน '+file.name+' ('+Math.max(1, Math.round(file.size/1024/1024))+' MB)…';
+                document.getElementById('fileInfo').style.display='none';
+                document.getElementById('fileNameDisplay').textContent=file.name;
+                await new Promise(resolve => setTimeout(resolve, 80));
+                if(name.endsWith('.csv') || name.endsWith('.tsv') || name.endsWith('.txt')) processCSV(file); else await processExcel(file);
+            }
+
+            function processCSV(file) {
+                Papa.parse(file, {
+                    header:true, skipEmptyLines:true, encoding:'UTF-8',
+                    chunk: function(res, parser) {
+                        if(!headers.length && res.data.length) {
+                            headers = Object.keys(res.data[0]);
+                            columnMap = detectColumns(headers);
+                            if(Object.keys(columnMap).length<3) { parser.abort(); toast('คอลัมน์ไม่ตรง'); resetUI(); }
+                        }
+                        rawRowCount += res.data.length;
+                        res.data.forEach(r => { let n = normalize(r); if(n) allData.push(n); });
+                    },
+                    complete: finishLoad,
+                    error: () => { toast('อ่าน CSV ไม่ได้'); resetUI(); }
+                });
+            }
+
+            async function processExcel(file) {
+                try {
+                    document.getElementById('progressBar').style.width='18%';
+                    document.getElementById('progressText').textContent='กำลังโหลดไฟล์เข้าหน่วยความจำ…';
+                    let buffer;
+                    if (typeof file.arrayBuffer === 'function') {
+                        buffer = await file.arrayBuffer();
+                    } else {
+                        buffer = await new Promise((resolve, reject) => {
+                            const reader = new FileReader();
+                            reader.onload = () => resolve(reader.result);
+                            reader.onerror = () => reject(reader.error || new Error('FileReader failed'));
+                            reader.onabort = () => reject(new Error('การอ่านไฟล์ถูกยกเลิก'));
+                            reader.readAsArrayBuffer(file);
+                        });
+                    }
+                    document.getElementById('progressBar').style.width='42%';
+                    document.getElementById('progressText').textContent='กำลังถอดข้อมูล Excel…';
+                    await new Promise(resolve => setTimeout(resolve, 60));
+                    const wb = XLSX.read(buffer, {type:'array', cellDates:false, dense:true});
+                    const ws = wb.Sheets[wb.SheetNames[0]];
+                    document.getElementById('progressBar').style.width='64%';
+                    document.getElementById('progressText').textContent='กำลังจัดรูปแบบข้อมูล…';
+                    await new Promise(resolve => setTimeout(resolve, 60));
+                    const rows = XLSX.utils.sheet_to_json(ws, {header:1, defval:'', raw:false});
+                    if(rows.length<2) throw new Error('ไม่พบแถวข้อมูลในชีตแรก');
+                    const rawHeaders = rows[0].map(c => sanitize(String(c)));
+                    columnMap = detectColumns(rawHeaders);
+                    if(Object.keys(columnMap).length<3) throw new Error('ชื่อคอลัมน์ไม่ตรงกับรูปแบบแดชบอร์ด');
+                    rawRowCount = Math.max(0, rows.length - 1);
+                    allData = rows.slice(1).map(row => {
+                        let obj = {};
+                        Object.entries(columnMap).forEach(([f,i]) => obj[f] = sanitize(String(row[i]||'')));
+                        obj.quantity = parseNumber(obj.quantity||0);
+                        obj.amount = parseNumber(obj.amount||0);
+                        obj.year = normalizeYear(obj.year);
+                        return attachParsedDate(obj);
+                    }).filter(o => o.year || o.province || o.variety || o.quantity>0 || o.amount>0);
+                    finishLoad();
+                } catch(err) {
+                    resetUI();
+                    showUploadError('อ่าน Excel ไม่สำเร็จ กรุณาลองบันทึกไฟล์เป็น .xlsx ใหม่ หรือส่งออกเป็น CSV', err);
+                    throw err;
+                }
+            }
+
+            function normalize(row) {
+                let obj = {};
+                Object.entries(columnMap).forEach(([f,i]) => obj[f] = sanitize(row[headers[i]]));
+                obj.quantity = parseNumber(obj.quantity||0);
+                obj.amount = parseNumber(obj.amount||0);
+                obj.year = normalizeYear(obj.year);
+                return attachParsedDate(obj);
+            }
+
+            function finishLoad() {
+                const working = document.getElementById('uploadWorking'); if (working) working.style.display='none';
+                const errBox = document.getElementById('uploadError'); if (errBox) errBox.style.display='none';
+                document.getElementById('progressBar').style.width='100%';
+                document.getElementById('progressText').textContent = `เสร็จสิ้น ${formatNumber(allData.length)} รายการ`;
+                document.getElementById('fileRowCount').textContent = formatNumber(allData.length)+' รายการ';
+                document.getElementById('fileInfo').style.display='inline-block';
+                document.getElementById('headerBadge').textContent='✅ พร้อมใช้งาน';
+                setTimeout(() => document.getElementById('uploadProgress').style.display='none', 1500);
+                if(allData.length) initDashboard(); else { toast('ไม่มีข้อมูล'); resetUI(); }
+            }
+
+            function resetUI() {
+                document.getElementById('uploadProgress').style.display='none';
+                document.getElementById('fileInfo').style.display='none';
+                ['statsRow','filtersCard','validationPanel','chartsGrid'].forEach(id => document.getElementById(id).style.display='none');
+            }
+
+            function initDashboard() {
+                document.getElementById('statsRow').style.display = 'grid';
+                document.getElementById('filtersCard').style.display = 'block';
+                document.getElementById('validationPanel').style.display = 'block';
+                document.getElementById('chartsGrid').style.display = 'grid';
+                populateYearSelect();
+                populateComparisonYearSelects();
+                populateTopBuyerTypeSelect();
+                updateAll();
+            }
+
+            function getYears() {
+                return [...new Set(allData.map(r => r.year).filter(Boolean))].sort((a,b) => parseInt(a) - parseInt(b));
+            }
+
+            function populateYearSelect() {
+                let sel = document.getElementById('filterYear');
+                sel.innerHTML = '';
+                getYears().forEach(y => { let o = document.createElement('option'); o.value=y; o.textContent=y; sel.appendChild(o); });
+                Array.from(sel.options).forEach(opt => opt.selected = filters.year.includes(opt.value));
+            }
+
+            function getComparisonAvailableYears() {
+                const base = getDataIgnoringYearFilter();
+                return [...new Set(base.map(r => r.year).filter(Boolean))].sort((a,b) => parseInt(a) - parseInt(b));
+            }
+
+            function populateComparisonYearSelects() {
+                const years = getComparisonAvailableYears();
+                const primarySel = document.getElementById('comparePrimaryYear');
+                const baseSel = document.getElementById('compareBaseYear');
+                if (!primarySel || !baseSel) return;
+
+                if (!years.includes(comparisonPrimaryYear)) comparisonPrimaryYear = years[years.length - 1] || '';
+                if (!years.includes(comparisonBaseYear) || comparisonBaseYear === comparisonPrimaryYear) {
+                    const primaryIndex = years.indexOf(comparisonPrimaryYear);
+                    comparisonBaseYear = primaryIndex > 0 ? years[primaryIndex - 1] : (years.find(y => y !== comparisonPrimaryYear) || '');
+                }
+
+                const options = years.map(y => `<option value="${y}">${y}</option>`).join('');
+                primarySel.innerHTML = options;
+                baseSel.innerHTML = options;
+                primarySel.value = comparisonPrimaryYear;
+                baseSel.value = comparisonBaseYear;
+                primarySel.disabled = years.length < 2;
+                baseSel.disabled = years.length < 2;
+            }
+
+            function onComparisonYearChange(which, value) {
+                if (which === 'primary') comparisonPrimaryYear = value || '';
+                else comparisonBaseYear = value || '';
+                updateYoYKPI();
+            }
+
+            function swapComparisonYears() {
+                const temp = comparisonPrimaryYear;
+                comparisonPrimaryYear = comparisonBaseYear;
+                comparisonBaseYear = temp;
+                populateComparisonYearSelects();
+                updateYoYKPI();
+            }
+
+            function populateTopBuyerTypeSelect() {
+                const sel = document.getElementById('topBuyerTypeSelect');
+                if (!sel) return;
+                const values = [...new Set(allData.map(r => sanitize(r.buyerType)).filter(Boolean))].sort((a,b) => a.localeCompare(b,'th'));
+                const current = topBuyerType;
+                sel.innerHTML = '<option value="">ทุกประเภทผู้ซื้อ</option>';
+                values.forEach(v => {
+                    const o = document.createElement('option');
+                    o.value = v; o.textContent = v; sel.appendChild(o);
+                });
+                if (values.includes(current)) sel.value = current;
+                else { topBuyerType = ''; sel.value = ''; }
+            }
+
+            function onTopBuyerTypeChange(value) {
+                topBuyerType = value || '';
+                const sel = document.getElementById('topBuyerTypeSelect');
+                if (sel && sel.value !== topBuyerType) sel.value = topBuyerType;
+                updateBuyerNameChart(getFilteredData());
+                runDataValidation();
+            }
+
+            function onTopBuyerLimitChange(value) {
+                topBuyerLimit = Number(value) === 10 ? 10 : 5;
+                updateBuyerNameChart(getFilteredData());
+                runDataValidation();
+            }
+
+            function selectBuyerTypeFromChart(type) {
+                topBuyerType = sanitize(type);
+                const sel = document.getElementById('topBuyerTypeSelect');
+                if (sel) {
+                    const matching = Array.from(sel.options).find(o => normalizeKey(o.value) === normalizeKey(topBuyerType));
+                    sel.value = matching ? matching.value : '';
+                    if (matching) topBuyerType = matching.value;
+                }
+                updateBuyerNameChart(getFilteredData());
+                runDataValidation();
+                const card = document.getElementById('buyerNameChartCard');
+                if (card) card.scrollIntoView({ behavior:'smooth', block:'center' });
+            }
+
+            function getSelectedYears() {
+                return Array.from(document.getElementById('filterYear').selectedOptions).map(o => o.value);
+            }
+
+            function onYearFilterChange() { filters.year = getSelectedYears(); debounceUpdate(); }
+            function onFilterChange(field, value) { if(field !== 'year') filters[field] = value; debounceUpdate(); }
+            let timer;
+            function debounceUpdate() { clearTimeout(timer); timer = setTimeout(updateAll, 150); }
+
+            function getFilteredData() {
+                let data = allData;
+                if(filters.year.length) data = data.filter(r => filters.year.includes(r.year));
+                Object.entries(filters).forEach(([k,v]) => {
+                    if(k !== 'year' && v) {
+                        let nv = normalizeKey(v);
+                        data = data.filter(r => normalizeKey(r[k]||'') === nv);
+                    }
+                });
+                return data;
+            }
+
+            function updateAll() {
+                updateFilterOptions();
+                populateComparisonYearSelects();
+                updateStats();
+                updateCharts();
+                runDataValidation();
+                renderActiveFilters();
+            }
+
+            function updateFilterOptions() {
+                let base = getFilteredData();
+                ['buyerType','buyerName','province','riceGroup','variety','seedCenter'].forEach(f => {
+                    let vals = [...new Set(base.map(r => r[f]).filter(Boolean))].sort((a,b) => a.localeCompare(b,'th'));
+                    let sel = document.getElementById('filter' + f.charAt(0).toUpperCase() + f.slice(1));
+                    if(!sel) return;
+                    let cur = sel.value;
+                    sel.innerHTML = '<option value="">ทั้งหมด</option>';
+                    vals.forEach(v => { let o = document.createElement('option'); o.value=v; o.textContent=v; sel.appendChild(o); });
+                    if(vals.includes(cur)) sel.value = cur; else { sel.value = ''; if(filters[f]) filters[f] = ''; }
+                });
+            }
+
+            function renderActiveFilters() {
+                let chips = [];
+                if(filters.year.length) chips.push(`ปี: ${filters.year.join(', ')}`);
+                let labels = { buyerType:'ประเภท', buyerName:'ชื่อผู้ซื้อ', province:'จังหวัด', riceGroup:'กลุ่ม', variety:'พันธุ์', seedCenter:'ศูนย์' };
+                Object.entries(filters).forEach(([k,v]) => { if(k !== 'year' && v) chips.push(`${labels[k]}: ${v}`); });
+                document.getElementById('activeFilters').innerHTML = chips.map(c => `<span style="background:#E8F5E9; padding:4px 10px; border-radius:16px; font-size:0.8rem;">${c}</span>`).join('');
+            }
+
+            function updateStats() {
+                let d = getFilteredData();
+                let totalQty = d.reduce((s,r)=>s+r.quantity,0);
+                let activeYears = [...new Set(d.map(r=>r.year).filter(Boolean))].sort((a,b)=>parseInt(a)-parseInt(b));
+                let latestFive = activeYears.slice(-5);
+                let fiveYearData = d.filter(r => latestFive.includes(r.year));
+                let avg5Years = latestFive.length ? fiveYearData.reduce((s,r)=>s+r.quantity,0) / latestFive.length : 0;
+
+                document.getElementById('statTotalRows').textContent = formatNumber(d.length);
+                document.getElementById('statTotalQty').textContent = formatNumber(totalQty);
+                document.getElementById('statAvg5Years').textContent = formatNumber(avg5Years);
+                document.getElementById('statTotalAmount').textContent = formatMoney(d.reduce((s,r)=>s+r.amount,0));
+                document.getElementById('statVarieties').textContent = new Set(d.map(r=>r.variety).filter(Boolean)).size;
+                updateYoYKPI();
+            }
+
+            function getDataIgnoringYearFilter() {
+                let data = allData;
+                Object.entries(filters).forEach(([k,v]) => {
+                    if(k !== 'year' && v) {
+                        const nv = normalizeKey(v);
+                        data = data.filter(r => normalizeKey(r[k] || '').includes(nv));
+                    }
+                });
+                return data;
+            }
+
+            function updateYoYKPI() {
+                const base = getDataIgnoringYearFilter();
+                const availableYears = [...new Set(base.map(r=>r.year).filter(Boolean))].sort((a,b)=>parseInt(a)-parseInt(b));
+                const valueEl = document.getElementById('statYoY');
+                const detailEl = document.getElementById('statYoYDetail');
+                const labelEl = document.getElementById('compareYearsLabel');
+                const cardEl = document.getElementById('yoyCard');
+
+                if (!availableYears.includes(comparisonPrimaryYear) || !availableYears.includes(comparisonBaseYear)) {
+                    populateComparisonYearSelects();
+                }
+                const currentYear = comparisonPrimaryYear;
+                const previousYear = comparisonBaseYear;
+
+                if (!currentYear || !previousYear || currentYear === previousYear) {
+                    valueEl.textContent = '—';
+                    labelEl.textContent = availableYears.length < 2 ? 'ข้อมูลมีไม่ถึง 2 ปี' : 'กรุณาเลือกคนละปี';
+                    detailEl.textContent = 'ต้องมีข้อมูลอย่างน้อย 2 ปีและเลือกปีไม่ซ้ำกัน';
+                    detailEl.className = 'trend trend-flat';
+                    cardEl.style.borderLeftColor = '#607D8B';
+                    return;
+                }
+
+                const currentQty = base.filter(r=>r.year===currentYear).reduce((s,r)=>s+r.quantity,0);
+                const previousQty = base.filter(r=>r.year===previousYear).reduce((s,r)=>s+r.quantity,0);
+                labelEl.textContent = `ปี ${currentYear} เทียบกับปี ${previousYear}`;
+
+                if (previousQty === 0) {
+                    valueEl.textContent = currentQty > 0 ? 'คำนวณไม่ได้' : '0%';
+                    detailEl.textContent = currentQty > 0
+                        ? `ปีฐาน ${previousYear} มีค่า 0 กก. • ปี ${currentYear}: ${formatNumber(currentQty)} กก.`
+                        : `ทั้งสองปีมีปริมาณ 0 กก.`;
+                    detailEl.className = 'trend trend-flat';
+                    cardEl.style.borderLeftColor = '#607D8B';
+                    return;
+                }
+
+                const pct = ((currentQty - previousQty) / previousQty) * 100;
+                const arrow = pct > 0 ? '▲' : pct < 0 ? '▼' : '•';
+                valueEl.textContent = `${arrow} ${pct > 0 ? '+' : ''}${pct.toLocaleString('th-TH',{minimumFractionDigits:1,maximumFractionDigits:2})}%`;
+                detailEl.textContent = `ปี ${currentYear}: ${formatNumber(currentQty)} กก. | ปี ${previousYear}: ${formatNumber(previousQty)} กก.`;
+                detailEl.className = `trend ${pct > 0 ? 'trend-up' : pct < 0 ? 'trend-down' : 'trend-flat'}`;
+                cardEl.style.borderLeftColor = pct > 0 ? '#2E7D32' : pct < 0 ? '#C62828' : '#607D8B';
+            }
+
+            function aggregate(data, field, valField, top=10) {
+                let agg = {}, keyMap = {};
+                data.forEach(r => {
+                    let orig = sanitize(r[field]) || '(ไม่ระบุ)';
+                    let key = normalizeKey(orig);
+                    if (!keyMap[key]) keyMap[key] = orig;
+                    agg[key] = (agg[key] || 0) + (parseFloat(r[valField]) || 0);
+                });
+                let sorted = Object.entries(agg).sort((a,b) => b[1]-a[1]).slice(0, top);
+                return { labels: sorted.map(e => keyMap[e[0]]), data: sorted.map(e => e[1]) };
+            }
+
+            function aggregateByYear(data, field, valField, years, top=10) {
+                let keyMap = {}, combined = {};
+                data.forEach(r => {
+                    let orig = sanitize(r[field]) || '(ไม่ระบุ)';
+                    let key = normalizeKey(orig);
+                    if (!keyMap[key]) keyMap[key] = orig;
+                    combined[key] = (combined[key] || 0) + (parseFloat(r[valField]) || 0);
+                });
+                let topKeys = Object.entries(combined).sort((a,b) => b[1]-a[1]).slice(0, top).map(e => e[0]);
+
+                let datasets = years.map((year, idx) => {
+                    let yearData = data.filter(r => String(r.year) === String(year));
+                    let map = {};
+                    yearData.forEach(r => {
+                        let orig = sanitize(r[field]) || '(ไม่ระบุ)';
+                        let key = normalizeKey(orig);
+                        map[key] = (map[key] || 0) + (parseFloat(r[valField]) || 0);
+                    });
+                    return {
+                        label: `ปี ${year}`,
+                        data: topKeys.map(k => map[k] || 0),
+                        backgroundColor: `hsla(${idx * 60}, 60%, 50%, 0.7)`,
+                        borderColor: `hsla(${idx * 60}, 60%, 40%, 1)`,
+                        borderWidth: 1
+                    };
+                });
+
+                return { labels: topKeys.map(k => keyMap[k]), datasets };
+            }
+
+            function nearlyEqual(a, b) {
+                const scale = Math.max(1, Math.abs(a), Math.abs(b));
+                return Math.abs(a - b) <= scale * 1e-9;
+            }
+
+            function sumBy(data, field) {
+                return data.reduce((sum, row) => sum + (Number(row[field]) || 0), 0);
+            }
+
+            function groupedTotal(data, field, valueField='quantity') {
+                const map = new Map();
+                data.forEach(row => {
+                    const key = normalizeKey(row[field] || '(ไม่ระบุ)');
+                    map.set(key, (map.get(key) || 0) + (Number(row[valueField]) || 0));
+                });
+                return [...map.values()].reduce((a,b) => a+b, 0);
+            }
+
+            function sumChartDatasets(canvasId) {
+                const chart = charts[canvasId];
+                if (!chart || !chart.data || !Array.isArray(chart.data.datasets)) return null;
+                return chart.data.datasets.reduce((total, dataset) => {
+                    const values = Array.isArray(dataset.data) ? dataset.data : [];
+                    return total + values.reduce((sum, value) => {
+                        const n = typeof value === 'object' && value !== null ? Number(value.y ?? value.x ?? 0) : Number(value);
+                        return sum + (Number.isFinite(n) ? n : 0);
+                    }, 0);
+                }, 0);
+            }
+
+            function expectedTopChartTotal(data, field, years, top=10) {
+                if (years.length > 1) {
+                    const result = aggregateByYear(data, field, 'quantity', years, top);
+                    return result.datasets.reduce((total, ds) => total + ds.data.reduce((a,b)=>a+(Number(b)||0),0), 0);
+                }
+                const result = aggregate(data, field, 'quantity', top);
+                return result.data.reduce((a,b)=>a+(Number(b)||0),0);
+            }
+
+            function runDataValidation() {
+                const panel = document.getElementById('validationPanel');
+                const grid = document.getElementById('validationGrid');
+                const summary = document.getElementById('validationSummary');
+                const details = document.getElementById('validationDetails');
+                const scoreEl = document.getElementById('auditScore');
+                if (!panel || !grid || !allData.length) return;
+
+                const data = getFilteredData();
+                const totalQty = sumBy(data, 'quantity');
+                const totalAmount = sumBy(data, 'amount');
+                const required = ['year','buyerType','buyerName','province','variety','seedCenter','quantity','amount','date'];
+                const missingColumns = required.filter(f => columnMap[f] === undefined);
+                const invalidQty = data.filter(r => !Number.isFinite(r.quantity) || r.quantity < 0).length;
+                const invalidAmount = data.filter(r => !Number.isFinite(r.amount) || r.amount < 0).length;
+                const missingYear = data.filter(r => !r.year).length;
+                const missingBuyer = data.filter(r => !sanitize(r.buyerName)).length;
+                const zeroQty = data.filter(r => (Number(r.quantity) || 0) === 0).length;
+                const outlierPrice = data.filter(r => r.quantity > 0 && r.amount > 0 && (r.amount / r.quantity) > 1000).length;
+
+                const years = filters.year.length
+                    ? filters.year.slice().sort((a,b)=>parseInt(a)-parseInt(b))
+                    : [...new Set(data.map(r=>r.year).filter(Boolean))].sort((a,b)=>parseInt(a)-parseInt(b));
+
+                const chartSpecs = [
+                    ['จังหวัด','chartProvince','province'],
+                    ['ประเภทผู้ซื้อ','chartBuyerType','buyerType'],
+                    ['พันธุ์ข้าว','chartVariety','variety'],
+                    ['ศูนย์เมล็ดพันธุ์','chartCenter','seedCenter']
+                ];
+                const chartRenderedChecks = chartSpecs.map(([label,id,field]) => {
+                    const expected = expectedTopChartTotal(data, field, years, 10);
+                    const rendered = sumChartDatasets(id);
+                    return {label,id,expected,rendered,pass: rendered !== null && nearlyEqual(rendered,expected)};
+                });
+
+                const datedData = data.filter(r => r.dateTimestamp !== null && r.dateISO);
+                const datedQty = sumBy(datedData,'quantity');
+                const undatedRows = data.length - datedData.length;
+                const undatedQty = totalQty - datedQty;
+                const timelineRendered = sumChartDatasets('chartPurchaseTimeline');
+                const timelinePass = timelineRendered !== null && nearlyEqual(timelineRendered, datedQty);
+                const dateCoveragePct = totalQty === 0 ? 100 : (datedQty / totalQty) * 100;
+
+                const trendYears = [...new Set(data.map(r=>r.year).filter(Boolean))].sort((a,b)=>parseInt(a)-parseInt(b)).slice(-5);
+                const trendExpected = trendYears.reduce((sum,y) => sum + sumBy(data.filter(r=>r.year===y),'quantity'), 0);
+                const trendRendered = sumChartDatasets('chartFiveYearTrend');
+                const trendPass = trendRendered !== null && nearlyEqual(trendRendered,trendExpected);
+
+                let buyerData = data;
+                const effectiveType = topBuyerType || filters.buyerType || '';
+                if (effectiveType) buyerData = buyerData.filter(r => normalizeKey(r.buyerType||'') === normalizeKey(effectiveType));
+                const buyerYears = filters.year.length
+                    ? filters.year.slice().sort((a,b)=>parseInt(a)-parseInt(b))
+                    : [...new Set(buyerData.map(r=>r.year).filter(Boolean))].sort((a,b)=>parseInt(a)-parseInt(b));
+                const buyerExpected = expectedTopChartTotal(buyerData,'buyerName',buyerYears,topBuyerLimit);
+                const buyerRendered = sumChartDatasets('chartBuyerName');
+                const buyerPass = buyerRendered !== null && nearlyEqual(buyerRendered,buyerExpected);
+
+                const varietiesExpected = new Set(data.map(r=>r.variety).filter(Boolean)).size;
+                const qtyDom = document.getElementById('statTotalQty').textContent.replace(/[^\d.-]/g,'');
+                const rowsDom = document.getElementById('statTotalRows').textContent.replace(/[^\d.-]/g,'');
+                const varietiesDom = document.getElementById('statVarieties').textContent.replace(/[^\d.-]/g,'');
+                const kpiPass = Number(qtyDom) === Math.round(totalQty) && Number(rowsDom) === data.length && Number(varietiesDom) === varietiesExpected;
+
+                const criticalChecks = [
+                    missingColumns.length === 0,
+                    invalidQty === 0,
+                    invalidAmount === 0,
+                    kpiPass,
+                    ...chartRenderedChecks.map(x=>x.pass),
+                    timelinePass,
+                    trendPass,
+                    buyerPass
+                ];
+                const passedCritical = criticalChecks.filter(Boolean).length;
+                const auditPct = criticalChecks.length ? (passedCritical / criticalChecks.length) * 100 : 0;
+
+                const items = [];
+                const add = (status, title, text) => items.push({status,title,text});
+                add(missingColumns.length ? 'fail':'pass', 'โครงสร้างคอลัมน์', missingColumns.length ? `ไม่พบ: ${missingColumns.join(', ')}` : 'พบคอลัมน์ที่ใช้คำนวณและตรวจสอบครบถ้วน');
+                add(invalidQty ? 'fail':'pass', 'ค่าปริมาณซื้อ', invalidQty ? `พบค่าติดลบ/ไม่ถูกต้อง ${formatNumber(invalidQty)} รายการ` : `KPI รวม ${formatNumber(totalQty)} กก. ไม่มีค่าติดลบหรือค่าที่อ่านไม่ได้`);
+                add(invalidAmount ? 'fail':(outlierPrice?'warn':'pass'), 'ค่ามูลค่า', invalidAmount ? `พบค่าติดลบ/ไม่ถูกต้อง ${formatNumber(invalidAmount)} รายการ` : outlierPrice ? `รวม ${formatMoney(totalAmount)} บาท • พบราคามากกว่า 1,000 บาท/กก. ${formatNumber(outlierPrice)} รายการ` : `รวม ${formatMoney(totalAmount)} บาท และอ่านค่าได้ครบ`);
+                add(kpiPass ? 'pass':'fail', 'KPI ที่แสดงบนหน้าจอ', kpiPass ? 'จำนวนแถว ปริมาณรวม และจำนวนพันธุ์ ตรงกับข้อมูลหลังตัวกรอง' : 'ค่าที่แสดงบน KPI ไม่ตรงกับผลคำนวณจากข้อมูล');
+
+                const failedMainCharts = chartRenderedChecks.filter(x=>!x.pass);
+                add(failedMainCharts.length ? 'fail':'pass', 'กราฟหลักที่วาดจริง', failedMainCharts.length
+                    ? `ไม่ตรง: ${failedMainCharts.map(x=>x.label).join(', ')}`
+                    : 'จังหวัด ประเภทผู้ซื้อ พันธุ์ และศูนย์ ตรงกับผล Top 10 ที่คำนวณจาก Excel');
+
+                add(timelinePass ? (undatedRows ? 'warn':'pass') : 'fail', 'กราฟช่วงเวลาซื้อ', !timelinePass
+                    ? `ยอดบนกราฟ ${formatNumber(timelineRendered||0)} กก. ไม่ตรงกับยอดที่มีวันที่ ${formatNumber(datedQty)} กก.`
+                    : undatedRows
+                        ? `กราฟตรงกับข้อมูลที่มีวันที่ ${formatNumber(datedQty)} กก. (${dateCoveragePct.toLocaleString('th-TH',{maximumFractionDigits:2})}%) • ไม่มีวันที่ ${formatNumber(undatedRows)} แถว รวม ${formatNumber(undatedQty)} กก.`
+                        : `ยอดบนกราฟตรงกับ KPI ครบ ${formatNumber(datedQty)} กก. และมีวันที่ครบทุกแถว`);
+
+                add(trendPass ? (years.length>5?'warn':'pass'):'fail', 'แนวโน้ม 5 ปี', !trendPass
+                    ? `ยอดบนกราฟ ${formatNumber(trendRendered||0)} กก. ไม่ตรงกับผลคำนวณ ${formatNumber(trendExpected)} กก.`
+                    : years.length>5
+                        ? `กราฟตรงกับ 5 ปีล่าสุด (${trendYears.join(', ')}) รวม ${formatNumber(trendExpected)} กก. จากทั้งหมด ${years.length} ปี`
+                        : `กราฟตรงกับทุกปีที่มี (${trendYears.join(', ') || '—'}) รวม ${formatNumber(trendExpected)} กก.`);
+
+                add(buyerPass ? 'pass':'fail', `Top ${topBuyerLimit} ผู้ซื้อ`, buyerPass
+                    ? `ค่าที่วาดบนกราฟตรงกับผลจัดอันดับ${effectiveType ? ` ประเภท “${effectiveType}”` : 'ทุกประเภท'}`
+                    : `ยอดบนกราฟ ${formatNumber(buyerRendered||0)} กก. ไม่ตรงกับผลคำนวณ ${formatNumber(buyerExpected)} กก.`);
+
+                add((missingYear || missingBuyer || zeroQty) ? 'warn':'pass', 'คุณภาพข้อมูลรายแถว', (missingYear || missingBuyer || zeroQty)
+                    ? `ปีว่าง ${formatNumber(missingYear)} • ชื่อผู้ซื้อว่าง ${formatNumber(missingBuyer)} • ปริมาณเป็นศูนย์ ${formatNumber(zeroQty)}`
+                    : 'ไม่พบปีว่าง ชื่อผู้ซื้อว่าง หรือปริมาณเป็นศูนย์');
+
+                const fails = items.filter(i=>i.status==='fail').length;
+                const warns = items.filter(i=>i.status==='warn').length;
+                const overall = fails ? 'fail' : warns ? 'warn' : 'pass';
+                panel.className = `validation-panel ${overall}`;
+                summary.textContent = fails ? `❌ ไม่ผ่าน ${fails} จุด • เตือน ${warns} จุด` : warns ? `⚠️ การคำนวณผ่าน • มีคำเตือน ${warns} จุด` : '✅ Dashboard Verified';
+                if (scoreEl) {
+                    scoreEl.className = `audit-score ${overall}`;
+                    scoreEl.textContent = `Audit ${auditPct.toLocaleString('th-TH',{minimumFractionDigits:2,maximumFractionDigits:2})}%`;
+                }
+                grid.innerHTML = items.map(i => `<div class="validation-item ${i.status}"><span>${i.status==='pass'?'✅':i.status==='warn'?'⚠️':'❌'}</span><div><strong>${i.title}</strong><br>${i.text}</div></div>`).join('');
+                const excluded = Math.max(0, rawRowCount - allData.length);
+                details.innerHTML = `ไฟล์: <strong>${sourceFileName || '—'}</strong> • อ่านจากชีตแรก • แถวต้นทาง ${formatNumber(rawRowCount || allData.length)} • แถวที่ใช้ ${formatNumber(allData.length)}${excluded ? ` • ตัดแถวว่างออก ${formatNumber(excluded)}` : ''} • หลังตัวกรอง ${formatNumber(data.length)} รายการ<br><strong>หลักการ Audit:</strong> เปรียบเทียบผลคำนวณจากข้อมูล Excel กับค่าที่วาดอยู่ใน Chart.js ทุกกราฟ โดยยอมรับความคลาดเคลื่อนเชิงทศนิยมไม่เกิน 1×10⁻⁹ ของขนาดค่า • กราฟ Top 10 ตรวจเทียบกับผล Top 10 ไม่ได้บังคับให้รวมเท่ากับ KPI ทั้งหมด`;
+                document.getElementById('headerBadge').textContent = fails ? `❌ Audit ${auditPct.toFixed(2)}%` : warns ? `⚠️ Audit ${auditPct.toFixed(2)}%` : `✅ Verified ${auditPct.toFixed(2)}%`;
+            }
+
+            function updateCharts() {
+                let data = getFilteredData();
+                let years = filters.year.length
+                    ? filters.year
+                    : [...new Set(data.map(r => r.year).filter(Boolean))]
+                        .sort((a,b) => parseInt(a) - parseInt(b));
+                let compareMode = years.length > 1;
+
+                // 1. กราฟจังหวัด
+                if (compareMode) {
+                    let res = aggregateByYear(data, 'province', 'quantity', years);
+                    updateChart('chartProvince', 'bar', { labels: res.labels, datasets: res.datasets }, { plugins: { legend: { position:'top' } } });
+                } else {
+                    let agg = aggregate(data, 'province', 'quantity');
+                    updateChart('chartProvince', 'bar', { labels: agg.labels, datasets: [{ label:'จำนวน (กก.)', data: agg.data, backgroundColor: '#2E7D32' }] }, { plugins: { legend: { display: false } } });
+                }
+
+                // 2. กราฟประเภทผู้ซื้อ
+                if (compareMode) {
+                    let res = aggregateByYear(data, 'buyerType', 'quantity', years);
+                    updateChart('chartBuyerType', 'bar', { labels: res.labels, datasets: res.datasets }, {
+                        plugins: { legend: { position:'top' } },
+                        onClick: handleBuyerTypeChartClick
+                    });
+                } else {
+                    let agg = aggregate(data, 'buyerType', 'quantity');
+                    updateChart('chartBuyerType', 'doughnut', { labels: agg.labels, datasets: [{ data: agg.data, backgroundColor: ['#2E7D32','#F9A825','#1565C0','#C62828','#6A1B9A'] }] }, {
+                        onClick: handleBuyerTypeChartClick,
+                        onHover: (event, elements) => { event.native.target.style.cursor = elements.length ? 'pointer' : 'default'; }
+                    });
+                }
+
+                // 3. กราฟพันธุ์ข้าว
+                if (compareMode) {
+                    let res = aggregateByYear(data, 'variety', 'quantity', years);
+                    updateChart('chartVariety', 'bar', { labels: res.labels, datasets: res.datasets }, { indexAxis:'y', plugins: { legend: { position:'top' } } });
+                } else {
+                    let agg = aggregate(data, 'variety', 'quantity');
+                    updateChart('chartVariety', 'bar', { labels: agg.labels, datasets: [{ label:'จำนวน (กก.)', data: agg.data, backgroundColor: '#F9A825' }] }, { indexAxis:'y', plugins: { legend: { display: false } } });
+                }
+
+                // 4. กราฟศูนย์เมล็ดพันธุ์
+                if (compareMode) {
+                    let res = aggregateByYear(data, 'seedCenter', 'quantity', years);
+                    updateChart('chartCenter', 'bar', { labels: res.labels, datasets: res.datasets }, { plugins: { legend: { position:'top' } } });
+                } else {
+                    let agg = aggregate(data, 'seedCenter', 'quantity');
+                    updateChart('chartCenter', 'bar', { labels: agg.labels, datasets: [{ label:'จำนวน (กก.)', data: agg.data, backgroundColor: '#1565C0' }] }, { plugins: { legend: { display: false } } });
+                }
+
+                // 5. ช่วงเวลาซื้อเมล็ดพันธุ์รายเดือน
+                updatePurchaseTimelineChart(data);
+
+                // 6. แนวโน้ม 5 ปีล่าสุดจากข้อมูลจริง
+                updateFiveYearTrendChart(data);
+
+                // 7. Top 5 ผู้ซื้อแบบ Dynamic ตามประเภทผู้ซื้อ
+                updateBuyerNameChart(data);
+            }
+
+
+            function handleBuyerTypeChartClick(event, elements, chart) {
+                if (!elements || !elements.length) return;
+                const index = elements[0].index;
+                const label = chart.data.labels[index];
+                if (label && label !== '(ไม่ระบุ)') selectBuyerTypeFromChart(label);
+            }
+
+            function setTimelineGroupMode(mode) {
+                timelineGroupMode = mode === 'seedCenter' ? 'seedCenter' : 'variety';
+                const varietyBtn = document.getElementById('timelineByVarietyBtn');
+                const centerBtn = document.getElementById('timelineByCenterBtn');
+                if (varietyBtn) varietyBtn.classList.toggle('active', timelineGroupMode === 'variety');
+                if (centerBtn) centerBtn.classList.toggle('active', timelineGroupMode === 'seedCenter');
+                updatePurchaseTimelineChart(getFilteredData());
+            }
+
+            function updatePurchaseTimelineChart(filteredData) {
+                const isCenterMode = timelineGroupMode === 'seedCenter';
+                const field = isCenterMode ? 'seedCenter' : 'variety';
+                const groupLabel = isCenterMode ? 'ศูนย์เมล็ดพันธุ์' : 'สายพันธุ์';
+                const missingLabel = isCenterMode ? '(ไม่ระบุศูนย์เมล็ดพันธุ์)' : '(ไม่ระบุสายพันธุ์)';
+                const otherLabel = isCenterMode ? 'ศูนย์อื่น ๆ' : 'สายพันธุ์อื่น ๆ';
+                const monthSet = new Set();
+                const groupMonthMap = new Map();
+                const groupTotals = new Map();
+
+                filteredData.forEach(r => {
+                    if (r.dateTimestamp === null || !r.dateISO) return;
+                    const monthKey = r.dateISO.slice(0, 7);
+                    const groupName = sanitize(r[field]) || missingLabel;
+                    monthSet.add(monthKey);
+                    if (!groupMonthMap.has(groupName)) groupMonthMap.set(groupName, new Map());
+                    const byMonth = groupMonthMap.get(groupName);
+                    byMonth.set(monthKey, (byMonth.get(monthKey) || 0) + r.quantity);
+                    groupTotals.set(groupName, (groupTotals.get(groupName) || 0) + r.quantity);
+                });
+
+                const months = [...monthSet].sort();
+                const rankedGroups = [...groupTotals.entries()].sort((a,b) => b[1] - a[1]);
+                const maxVisibleGroups = 10;
+                const visibleGroups = rankedGroups.slice(0, maxVisibleGroups).map(([name]) => name);
+                const remainingGroups = rankedGroups.slice(maxVisibleGroups).map(([name]) => name);
+
+                const formatMonth = key => {
+                    const [y,m] = key.split('-').map(Number);
+                    return new Date(y, m-1, 1).toLocaleDateString('th-TH', { month:'short', year:'2-digit' });
+                };
+                const colorForIndex = (index, alpha=1) => {
+                    const hue = Math.round((index * 137.508) % 360);
+                    return `hsla(${hue}, 68%, 45%, ${alpha})`;
+                };
+
+                const datasets = visibleGroups.map((groupName, index) => {
+                    const byMonth = groupMonthMap.get(groupName) || new Map();
+                    return {
+                        label: groupName,
+                        data: months.map(month => byMonth.get(month) || 0),
+                        borderColor: colorForIndex(index, 1),
+                        backgroundColor: colorForIndex(index, 0.12),
+                        tension: 0.25,
+                        fill: false,
+                        pointRadius: months.length > 36 ? 1 : 2.5,
+                        pointHoverRadius: 5,
+                        borderWidth: 2
+                    };
+                });
+
+                if (remainingGroups.length) {
+                    datasets.push({
+                        label: `${otherLabel} (${remainingGroups.length})`,
+                        data: months.map(month => remainingGroups.reduce((sum, groupName) => {
+                            const byMonth = groupMonthMap.get(groupName);
+                            return sum + (byMonth ? (byMonth.get(month) || 0) : 0);
+                        }, 0)),
+                        borderColor: '#757575',
+                        backgroundColor: 'rgba(117,117,117,0.10)',
+                        borderDash: [6,4],
+                        tension: 0.25,
+                        fill: false,
+                        pointRadius: months.length > 36 ? 1 : 2.5,
+                        pointHoverRadius: 5,
+                        borderWidth: 2
+                    });
+                }
+
+                const title = document.getElementById('purchaseTimelineTitle');
+                if (title) title.textContent = `🗓️ ช่วงเวลาซื้อเมล็ดพันธุ์ แยกตาม${groupLabel}`;
+                const note = document.getElementById('purchaseTimelineNote');
+                if (note) {
+                    if (months.length) {
+                        const first = formatMonth(months[0]);
+                        const last = formatMonth(months[months.length-1]);
+                        const shownText = rankedGroups.length > maxVisibleGroups
+                            ? `แสดง 10 ${groupLabel}ที่มีปริมาณซื้อสูงสุด และรวมอีก ${formatNumber(remainingGroups.length)} รายการเป็น “${otherLabel}”`
+                            : `แสดงแยก ${formatNumber(rankedGroups.length)} ${groupLabel}`;
+                        note.textContent = `ปริมาณซื้อรายเดือน ${first} – ${last} รวม ${formatNumber(months.length)} เดือน • ${shownText}`;
+                    } else {
+                        note.textContent = 'ไม่พบวันที่ซื้อในข้อมูลที่เลือก';
+                    }
+                }
+
+                updateChart('chartPurchaseTimeline', 'line', {
+                    labels: months.map(formatMonth),
+                    datasets
+                }, {
+                    interaction:{ mode:'index', intersect:false },
+                    scales:{
+                        x:{ ticks:{ maxRotation:45, minRotation:0, autoSkip:true, maxTicksLimit:18 } },
+                        y:{ beginAtZero:true, title:{display:true,text:'ปริมาณซื้อ (กก.)'}, ticks:{callback:v=>formatNumber(v)} }
+                    },
+                    plugins:{
+                        legend:{ display:true, position:'bottom', labels:{ usePointStyle:true, boxWidth:10, padding:12 } },
+                        tooltip:{
+                            callbacks:{
+                                label: context => `${context.dataset.label}: ${formatNumber(context.parsed.y)} กก.`
+                            }
+                        }
+                    }
+                });
+            }
+
+            function updateFiveYearTrendChart(filteredData) {
+                const years = [...new Set(filteredData.map(r=>r.year).filter(Boolean))].sort((a,b)=>parseInt(a)-parseInt(b)).slice(-5);
+                const quantities = years.map(y => filteredData.filter(r=>r.year===y).reduce((s,r)=>s+r.quantity,0));
+                document.getElementById('trendChartNote').textContent = years.length
+                    ? `แสดงปี ${years.join(', ')} จากข้อมูลจริงในไฟล์ และปรับตามตัวกรองปัจจุบัน`
+                    : 'ไม่พบข้อมูลปีสำหรับตัวกรองปัจจุบัน';
+                updateChart('chartFiveYearTrend', 'line', {
+                    labels: years.map(y=>`ปี ${y}`),
+                    datasets: [
+                        { label:'ปริมาณซื้อ (กก.)', data:quantities, borderColor:'#2E7D32', backgroundColor:'rgba(46,125,50,0.12)', tension:0.3, fill:true, pointRadius:4, pointHoverRadius:6, yAxisID:'y' }
+                    ]
+                }, {
+                    interaction:{ mode:'index', intersect:false },
+                    scales:{
+                        y:{ beginAtZero:true, position:'left', title:{display:true,text:'ปริมาณซื้อ (กก.)'}, ticks:{callback:v=>formatNumber(v)} }
+                    },
+                    plugins:{ legend:{position:'top'} }
+                });
+            }
+
+            function updateBuyerNameChart(filteredData) {
+                let chartData = filteredData;
+                const effectiveType = topBuyerType || filters.buyerType || '';
+                if (effectiveType) {
+                    const key = normalizeKey(effectiveType);
+                    chartData = chartData.filter(r => normalizeKey(r.buyerType || '') === key);
+                }
+                const title = document.getElementById('buyerNameChartTitle');
+                const note = document.getElementById('buyerNameChartNote');
+                title.textContent = effectiveType
+                    ? `👤 Top ${topBuyerLimit} ผู้ซื้อ — ${effectiveType}`
+                    : `👤 รายชื่อผู้ซื้อ (Top ${topBuyerLimit} ทุกประเภท)`;
+                if (note) note.textContent = effectiveType
+                    ? `กำลังแสดงผู้ซื้อ ${topBuyerLimit} อันดับแรกในประเภท “${effectiveType}” • คลิกประเภทอื่นในกราฟเพื่อเปลี่ยน`
+                    : `กำลังแสดงผู้ซื้อ ${topBuyerLimit} อันดับแรกจากทุกประเภท • คลิกกราฟประเภทผู้ซื้อเพื่อเจาะดู`;
+                const years = filters.year.length
+                    ? filters.year.slice().sort((a,b)=>parseInt(a)-parseInt(b))
+                    : [...new Set(chartData.map(r=>r.year).filter(Boolean))].sort((a,b)=>parseInt(a)-parseInt(b));
+                const compareMode = years.length > 1;
+                if (compareMode) {
+                    const res = aggregateByYear(chartData, 'buyerName', 'quantity', years, topBuyerLimit);
+                    updateChart('chartBuyerName', 'bar', { labels:res.labels, datasets:res.datasets }, { indexAxis:'y', plugins:{legend:{position:'top'}} });
+                } else {
+                    const agg = aggregate(chartData, 'buyerName', 'quantity', topBuyerLimit);
+                    updateChart('chartBuyerName', 'bar', { labels:agg.labels, datasets:[{label:'จำนวน (กก.)',data:agg.data,backgroundColor:'#8E24AA'}] }, { indexAxis:'y', plugins:{legend:{display:false}} });
+                }
+            }
+
+            function updateChart(canvasId, type, data, extraOpts={}) {
+                let ctx = document.getElementById(canvasId).getContext('2d');
+                if (charts[canvasId]) charts[canvasId].destroy();
+                const defaultOptions = {
+                    responsive:true, maintainAspectRatio:false,
+                    plugins:{ tooltip:{ callbacks:{ label:(ctx) => `${ctx.dataset.label || ''}: ${formatNumber(ctx.raw)}` } } }
+                };
+                const options = {
+                    ...defaultOptions, ...extraOpts,
+                    plugins:{ ...defaultOptions.plugins, ...(extraOpts.plugins || {}), tooltip:{ ...defaultOptions.plugins.tooltip, ...((extraOpts.plugins || {}).tooltip || {}) } }
+                };
+                charts[canvasId] = new Chart(ctx, { type, data, options });
+            }
+
+            function saveBlob(blob, filename) {
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = filename;
+                a.rel = 'noopener';
+                document.body.appendChild(a);
+                a.click();
+                setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 1500);
+            }
+
+            function exportCSV() {
+                let data = getFilteredData();
+                if(!data.length) { toast('ไม่มีข้อมูล'); return; }
+                let csv = Papa.unparse(data);
+                let blob = new Blob(['\ufeff'+csv], {type:'text/csv'});
+                saveBlob(blob, 'ข้าว_เปรียบเทียบ.csv');
+                toast('ส่งออก CSV แล้ว');
+            }
+            function exportExcel() {
+                let data = getFilteredData();
+                if(!data.length) return;
+                let ws = XLSX.utils.json_to_sheet(data);
+                let wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Data');
+                const bytes = XLSX.write(wb, {bookType:'xlsx', type:'array'});
+                const blob = new Blob([bytes], {type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+                saveBlob(blob, 'ข้าว_เปรียบเทียบ.xlsx');
+                toast('ส่งออก Excel แล้ว');
+            }
+            // Expose the file picker handler for inline HTML events on Android browsers.
+            window.handleFileSelect = handleFileSelect;
+            window.exportCSV = exportCSV; window.exportExcel = exportExcel;
+            window.clearAllFilters = function() {
+                filters = { year:[], buyerType:'', buyerName:'', province:'', riceGroup:'', variety:'', seedCenter:'' };
+                topBuyerType = '';
+                topBuyerLimit = 5;
+                comparisonPrimaryYear = '';
+                comparisonBaseYear = '';
+                const topSel = document.getElementById('topBuyerTypeSelect'); if(topSel) topSel.value = '';
+                const limitSel = document.getElementById('topBuyerLimitSelect'); if(limitSel) limitSel.value = '5';
+                document.getElementById('filterYear').selectedIndex = -1;
+                ['filterBuyerType','filterBuyerName','filterProvince','filterRiceGroup','filterVariety','filterSeedCenter'].forEach(id => document.getElementById(id).value='');
+                updateAll();
+            };
+            window.onFilterChange = onFilterChange;
+            window.onYearFilterChange = onYearFilterChange;
+            window.onTopBuyerTypeChange = onTopBuyerTypeChange;
+            window.onTopBuyerLimitChange = onTopBuyerLimitChange;
+            window.onComparisonYearChange = onComparisonYearChange;
+            window.swapComparisonYears = swapComparisonYears;
+            window.setTimelineGroupMode = setTimelineGroupMode;
+
+
+            // Android / Chromium compatibility helpers
+            window.addEventListener('orientationchange', () => {
+                setTimeout(() => {
+                    Object.values(charts).forEach(chart => { try { chart.resize(); } catch(e) {} });
+                }, 250);
+            });
+            window.addEventListener('resize', () => {
+                clearTimeout(window.__chartResizeTimer);
+                window.__chartResizeTimer = setTimeout(() => {
+                    Object.values(charts).forEach(chart => { try { chart.resize(); } catch(e) {} });
+                }, 150);
+            });
+
+            const fileInputEl = document.getElementById('fileInput');
+            if (fileInputEl) {
+                fileInputEl.addEventListener('change', handleFileSelect);
+            }
+
+            function updateLibraryStatus() {
+                const el = document.getElementById('libraryStatus');
+                if (!el) return;
+                const ready = !!(window.Chart && window.XLSX && window.Papa);
+                el.className = `library-status ${ready ? 'ready' : 'error'}`;
+                el.textContent = ready ? '✅ พร้อมอ่าน Excel และ CSV' : '⚠️ ตัวอ่านไฟล์ยังไม่พร้อม กรุณาเชื่อมต่ออินเทอร์เน็ตและเปิดด้วย Safari';
+            }
+            window.addEventListener('load', () => setTimeout(updateLibraryStatus, 300));
+            setTimeout(updateLibraryStatus, 1200);
+
+            document.getElementById('uploadSection').addEventListener('dragover', e => e.preventDefault());
+            document.getElementById('uploadSection').addEventListener('drop', e => {
+                e.preventDefault(); const f = e.dataTransfer && e.dataTransfer.files ? e.dataTransfer.files[0] : null; if(f) processFile(f);
+            });
+        })();
+    </script>
+</body>
+</html>
